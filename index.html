@@ -1047,11 +1047,7 @@ function renderLibrary(filter=""){
 document.getElementById("search").addEventListener("input", e => renderLibrary(e.target.value));
 
 /* ============================================================
-   TTS
-   ============================================================ */
-function speak(text){
-  /* ============================================================
-   TTS — picks the best available English voice
+   TTS — picks the best available English voice (works on phones)
    ============================================================ */
 let cachedVoice = null;
 
@@ -1061,12 +1057,12 @@ function pickEnglishVoice() {
 
   // Priority order: prefer high-quality English voices
   const preferences = [
-    v => v.lang === 'en-GB' && /female|samantha|kate|serena|martha/i.test(v.name),
+    v => v.lang === 'en-GB' && /female|samantha|kate|serena|martha|google/i.test(v.name),
     v => v.lang === 'en-GB',
-    v => v.lang === 'en-US' && /female|samantha|karen|moira/i.test(v.name),
+    v => v.lang === 'en-US' && /female|samantha|karen|moira|google/i.test(v.name),
     v => v.lang === 'en-US',
-    v => v.lang.startsWith('en-'),
-    v => v.lang.startsWith('en'),
+    v => v.lang && v.lang.startsWith('en-'),
+    v => v.lang && v.lang.toLowerCase().startsWith('en'),
   ];
 
   for (const test of preferences) {
@@ -1076,7 +1072,7 @@ function pickEnglishVoice() {
   return voices[0];
 }
 
-function speak(text) {
+function speak(text){
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
 
@@ -1098,11 +1094,18 @@ function speak(text) {
   // Voices may not be loaded yet on mobile — wait if needed
   if (speechSynthesis.getVoices().length === 0) {
     speechSynthesis.addEventListener('voiceschanged', doSpeak, { once: true });
-    // Fallback in case the event never fires
-    setTimeout(doSpeak, 250);
+    setTimeout(doSpeak, 300); // fallback in case the event never fires
   } else {
     doSpeak();
   }
+}
+
+// Pre-load voices early so the first tap works smoothly on mobile
+if ('speechSynthesis' in window) {
+  speechSynthesis.getVoices();
+  speechSynthesis.addEventListener('voiceschanged', () => {
+    cachedVoice = pickEnglishVoice();
+  });
 }
 
 /* ============================================================

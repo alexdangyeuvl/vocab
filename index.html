@@ -1050,12 +1050,59 @@ document.getElementById("search").addEventListener("input", e => renderLibrary(e
    TTS
    ============================================================ */
 function speak(text){
+  /* ============================================================
+   TTS — picks the best available English voice
+   ============================================================ */
+let cachedVoice = null;
+
+function pickEnglishVoice() {
+  const voices = speechSynthesis.getVoices();
+  if (!voices.length) return null;
+
+  // Priority order: prefer high-quality English voices
+  const preferences = [
+    v => v.lang === 'en-GB' && /female|samantha|kate|serena|martha/i.test(v.name),
+    v => v.lang === 'en-GB',
+    v => v.lang === 'en-US' && /female|samantha|karen|moira/i.test(v.name),
+    v => v.lang === 'en-US',
+    v => v.lang.startsWith('en-'),
+    v => v.lang.startsWith('en'),
+  ];
+
+  for (const test of preferences) {
+    const match = voices.find(test);
+    if (match) return match;
+  }
+  return voices[0];
+}
+
+function speak(text) {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-GB';
-  u.rate = 0.9;
-  speechSynthesis.speak(u);
+
+  const doSpeak = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    const voice = cachedVoice || pickEnglishVoice();
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang;
+      cachedVoice = voice;
+    } else {
+      u.lang = 'en-US';
+    }
+    u.rate = 0.9;
+    u.pitch = 1.0;
+    speechSynthesis.speak(u);
+  };
+
+  // Voices may not be loaded yet on mobile — wait if needed
+  if (speechSynthesis.getVoices().length === 0) {
+    speechSynthesis.addEventListener('voiceschanged', doSpeak, { once: true });
+    // Fallback in case the event never fires
+    setTimeout(doSpeak, 250);
+  } else {
+    doSpeak();
+  }
 }
 
 /* ============================================================
